@@ -1,52 +1,28 @@
-name: Publish to ComfyUI registry
+name: Publish to Comfy registry
 on:
-    workflow_dispatch:
-    push:
-        branches:
-            - "release/*.*.*"
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+      - master
+    paths:
+      - "pyproject.toml"
 
 permissions:
-    contents: read
-    packages: write
-    id-token: write
-
-concurrency:
-    group: "publish"
-    cancel-in-progress: true
+  issues: write
 
 jobs:
-    publish:
-        name: Publish to ComfyUI registry
-        runs-on: ubuntu-latest
-        steps:
-            - name: Checkout
-              uses: actions/checkout@v6
-              with:
-                  fetch-depth: 0
-                  path: ${{ github.workspace }}/ComfyUI-MSS-Login
-                  lfs: true
-            - name: Set up Python
-              uses: actions/setup-python@v6
-              with:
-                  python-version: "3.13"
-                  cache: "pip"
-                  cache-dependency-path: ComfyUI-MSS-Login/pyproject.toml
-            - name: Install uv
-              run: pip install -U uv
-            - run: uv sync --group comfyui
-              working-directory: ComfyUI-MSS-Login
-            - name: Validate release branch
-              if: github.event_name == 'push'
-              run: |
-                  if [[ ! "${GITHUB_REF_NAME}" =~ ^release/[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-                      echo "::error::Publish pushes must target release/X.Y.Z branches. Got: ${GITHUB_REF_NAME}"
-                      exit 1
-                  fi
-                  echo "Release branch OK: ${GITHUB_REF_NAME}"
-            - name: Publish ComfyUI Node
-              working-directory: ${{ github.workspace }}/ComfyUI-MSS-Login
-              env:
-                  NODE_PATH: ${{ github.workspace }}/ComfyUI-MSS-Login
-                  COMFY_NODE_NAME: MSS-Login
-                  REGISTRY_ACCESS_TOKEN: ${{ secrets.REGISTRY_ACCESS_TOKEN }}
-              run: uv run scripts/publish_comfy_node.py -D -v --node-name "${COMFY_NODE_NAME}" --node-path "${NODE_PATH}"
+  publish-node:
+    name: Publish Custom Node to registry
+    runs-on: ubuntu-latest
+    if: ${{ github.repository_owner == 'Monster-Spawned-Studios' }}
+    steps:
+      - name: Check out code
+        uses: actions/checkout@v4
+        with:
+          submodules: true
+      - name: Publish Custom Node
+        uses: Comfy-Org/publish-node-action@v1
+        with:
+          ## Add your own personal access token to your Github Repository secrets and reference it here.
+          personal_access_token: ${{ secrets.REGISTRY_ACCESS_TOKEN }}
